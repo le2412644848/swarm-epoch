@@ -1,0 +1,52 @@
+{
+  "name": "示例 MOD：远古遗产",
+  "techs": [
+    {
+      "id": "mod_ancient1",
+      "name": "远古共鸣",
+      "branch": "psi",
+      "layer": 1,
+      "cost": 150,
+      "desc": "【MOD】解锁远古遗产系列，事件增益持续 +100%",
+      "resCost": { "fungus": 10 }
+    }
+  ],
+  "equips": [
+    {
+      "id": "mod_relic_blade",
+      "name": "远古遗刃",
+      "slot": "weapon",
+      "atk": 25,
+      "dmgType": "psionic",
+      "quality": 4,
+      "lore": "来自第一个虫群的遗物，刃身流淌着失落的记忆。握住它，能听见远古虫群的战吼。"
+    },
+    {
+      "id": "mod_relic_armor",
+      "name": "远古守护甲",
+      "slot": "armor",
+      "def": 28,
+      "hp": 45,
+      "quality": 4,
+      "lore": "由远古虫群的几丁质熔铸而成，历经亿万年仍坚不可摧。"
+    }
+  ],
+  "recipes": [
+    { "equipId": "mod_relic_blade", "cost": { "organic": 30, "sand": 20, "water": 15 }, "tech": "mod_ancient1" },
+    { "equipId": "mod_relic_armor", "cost": { "organic": 25, "sand": 25, "fungus": 15 }, "tech": "mod_ancient1" }
+  ],
+  "events": [
+    {
+      "id": "mod_ancient_echo",
+      "title": "远古的回响",
+      "weight": 5,
+      "minPhase": 1,
+      "cooldown": 200,
+      "desc": "巢穴深处传来一阵奇异的震动，仿佛有什么远古的存在正在苏醒。工虫们停下了动作，侧耳倾听。",
+      "choices": [
+        { "text": "追寻回响", "effects": { "rp": 30, "happiness": -3 }, "result": "你触碰到了一段远古虫族的记忆。RP +30，但虫群有些不安。" },
+        { "text": "安抚虫群", "effects": { "happiness": 6 }, "result": "你用信息素安抚了虫群。回响渐渐消散。幸福 +6。" }
+      ]
+    }
+  ]
+}

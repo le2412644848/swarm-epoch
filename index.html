@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>虫群纪元 · Swarm Epoch</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; overflow: hidden; background: #241a12; }
+    #game-container { width: 100%; height: 100%; }
+    canvas { display: block; }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+  <div id="ui-layer" style="position:fixed;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:10;overflow:hidden"></div>
+  <div id="err" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9999;background:#c0392b;color:#fff;font:14px monospace;padding:12px 16px;white-space:pre-wrap;max-height:40vh;overflow:auto"></div>
+  <div id="dbg" style="position:fixed;top:0;right:0;z-index:10000;background:rgba(0,0,0,0.85);color:#0f0;font:bold 14px monospace;padding:8px 14px;border-bottom-left-radius:8px;pointer-events:none;white-space:pre">PAGE OK</div>
+  <script>
+    (function(){
+      var d = document.getElementById('dbg');
+      var lastKey = 'none';
+      window.addEventListener('keydown', function(e){ lastKey = e.code + ' | ' + e.key; });
+      setInterval(function(){
+        var c = document.querySelector('canvas');
+        var err = document.getElementById('err');
+        var errVis = err && err.style.display !== 'none';
+        d.textContent = 'KEY: ' + lastKey
+          + '\nCANVAS: ' + (c ? c.width + 'x' + c.height : 'NONE')
+          + '\nERROR: ' + (errVis ? 'YES (see top)' : 'no')
+          + '\nTIME: ' + new Date().toLocaleTimeString();
+        d.style.color = errVis ? '#f44' : '#0f0';
+      }, 500);
+    })();
+  </script>
+  <script>
+    window.onerror = function(m, s, l, c, e) {
+      var d = document.getElementById('err');
+      d.style.display = 'block';
+      d.textContent += '[ERROR] ' + m + '\n  at ' + s + ':' + l + ':' + c + '\n' + (e && e.stack ? e.stack : '') + '\n';
+    };
+    window.addEventListener('unhandledrejection', function(e) {
+      var d = document.getElementById('err');
+      d.style.display = 'block';
+      d.textContent += '[PROMISE] ' + (e.reason ? e.reason.message || e.reason : 'unknown') + '\n';
+    });
+  </script>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
