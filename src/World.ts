@@ -14,6 +14,12 @@ function mulberry32(seed: number): () => number {
   };
 }
 
+/** 工作搜索 BFS 最大扩展步数：蚁巢不断扩展，工作点总在附近，
+ *  限制搜索范围避免每只蚂蚁 idle 时扫描全图（4800 格）造成性能瓶颈 */
+const WORK_SEARCH_STEPS = 500;
+/** 寻路 BFS 最大扩展步数（路径需要全图可达性，放宽但仍有上限防死循环） */
+const PATH_SEARCH_STEPS = 3000;
+
 /** 世界网格：瓦片地图 + 程序化生成 + BFS 寻路 + 巢室管理 */
 export class World {
   grid: Tile[][] = [];
@@ -269,16 +275,16 @@ export class World {
   }
 
   findNearestDigSite(from: Vec2): Vec2 | null {
-    return this.bfsFind(from, (x, y) => this.diggable(x, y) && !this.isClaimed(x, y));
+    return this.bfsFind(from, (x, y) => this.diggable(x, y) && !this.isClaimed(x, y), WORK_SEARCH_STEPS);
   }
 
   /** 找最近资源旁的可行走格（跳过已认领）；设了采集优先时优先找该资源 */
   findNearestResource(from: Vec2): Vec2 | null {
     if (this.gatherPriority) {
-      const pref = this.bfsFind(from, (x, y) => this.isResourceSpot(x, y, this.gatherPriority));
+      const pref = this.bfsFind(from, (x, y) => this.isResourceSpot(x, y, this.gatherPriority), WORK_SEARCH_STEPS);
       if (pref) return pref;
     }
-    return this.bfsFind(from, (x, y) => this.isResourceSpot(x, y, null));
+    return this.bfsFind(from, (x, y) => this.isResourceSpot(x, y, null), WORK_SEARCH_STEPS);
   }
 
   /** (x,y) 是否为可行走且相邻资源格；kind 非空时只认该种资源 */
@@ -303,7 +309,7 @@ export class World {
     return null;
   }
 
-  private bfsFind(from: Vec2, pred: (x: number, y: number) => boolean): Vec2 | null {
+  private bfsFind(from: Vec2, pred: (x: number, y: number) => boolean, maxSteps = WORK_SEARCH_STEPS): Vec2 | null {
     const startKey = from.y * COLS + from.x;
     const queue: number[] = [startKey];
     const visited = new Set<number>([startKey]);
@@ -311,9 +317,10 @@ export class World {
       { x: 0, y: -1 }, { x: 0, y: 1 },
       { x: -1, y: 0 }, { x: 1, y: 0 },
     ];
-    let head = 0;
-    while (head < queue.length) {
+    let head = 0, steps = 0;
+    while (head < queue.length && steps < maxSteps) {
       const cur = queue[head++];
+      steps++;
       const cx = cur % COLS, cy = (cur - cx) / COLS;
       if (pred(cx, cy)) return { x: cx, y: cy };
       for (const d of dirs) {
@@ -339,9 +346,10 @@ export class World {
       { x: 0, y: -1 }, { x: 0, y: 1 },
       { x: -1, y: 0 }, { x: 1, y: 0 },
     ];
-    let head = 0;
-    while (head < queue.length) {
+    let head = 0, steps = 0;
+    while (head < queue.length && steps < PATH_SEARCH_STEPS) {
       const cur = queue[head++];
+      steps++;
       if (cur === goalKey) {
         const path: Vec2[] = [];
         let node: number | undefined = cur;

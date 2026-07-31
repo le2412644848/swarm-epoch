@@ -11,6 +11,8 @@ let nextId = 0;
 const TRAITS = ['勤劳', '强壮', '敏捷', '坚韧'];
 /** 老兵名字池（3 级时获得名字） */
 const ANT_NAMES = ['铁颚', '疾足', '老墨', '斑壳', '独角', '赤背', '银须', '硬甲', '夜行', '裂土', '拾穗', '守巢'];
+/** 走路中状态集合（模块常量，避免每帧每只蚂蚁重复创建 Set） */
+const WALKING_STATES = new Set<AntState>(['toDig', 'toFood', 'toDeposit']);
 
 /** 工虫实体：状态机 AI + BFS 寻路 + 矢量绘制 */
 export class Ant {
@@ -145,8 +147,7 @@ export class Ant {
       this.walkPhase += dt * 10;
 
     // 卡住检测：走路时挤在一起太久→强制散开（挖掘/采集是原地干活，不算卡）
-    const WALKING = new Set(['toDig', 'toFood', 'toDeposit']);
-    if (WALKING.has(this.state)) {
+    if (WALKING_STATES.has(this.state)) {
       const dx = this.x - this.lastX, dy = this.y - this.lastY;
       if (dx * dx + dy * dy < 0.5) {
         this.stuckTimer += dt;
@@ -401,15 +402,11 @@ export class Ant {
       g.fillCircle(this.x, this.y - 10, 2);
     }
 
-    // 老兵标记（3 级有名字）：头顶金色菱形
+    // 老兵标记（3 级有名字）：头顶金色菱形（两个三角形合成，避免每帧分配 Point 对象）
     if (this.name) {
       g.fillStyle(0xf0c040, 0.95);
-      g.fillPoints([
-        new Phaser.Geom.Point(this.x, this.y - 16),
-        new Phaser.Geom.Point(this.x + 2.5, this.y - 13),
-        new Phaser.Geom.Point(this.x, this.y - 10),
-        new Phaser.Geom.Point(this.x - 2.5, this.y - 13),
-      ], true);
+      g.fillTriangle(this.x, this.y - 16, this.x + 2.5, this.y - 13, this.x - 2.5, this.y - 13);
+      g.fillTriangle(this.x, this.y - 10, this.x + 2.5, this.y - 13, this.x - 2.5, this.y - 13);
     }
 
     // 挖掘进度条

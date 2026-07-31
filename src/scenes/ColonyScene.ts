@@ -29,6 +29,8 @@ interface Egg { x: number; y: number; timer: number; }
 interface Invader { x: number; y: number; hp: number; maxHp: number; focused: boolean; }
 const ALL_RES: ResourceKind[] = ['nectar', 'leaves', 'seeds', 'soil', 'sand', 'water', 'fungus', 'organic'];
 const MINIMAP_SCALE = 2;
+/** 工作中状态集合（模块常量，避免每帧重复创建 Set） */
+const WORK_STATES = new Set<string>(['toDig', 'digging', 'toFood', 'foraging', 'toDeposit', 'depositing']);
 
 export class ColonyScene extends Phaser.Scene implements GameState {
   world!: World;
@@ -70,6 +72,10 @@ export class ColonyScene extends Phaser.Scene implements GameState {
   private lastSpeed = 1;
   private elSpeed!: HTMLElement;
   private speedBtns: { v: number; el: HTMLElement }[] = [];
+
+  /* 帧节流：UI 数字 5 次/秒，渲染 30fps，避免每帧全量重绘 DOM 和 Graphics */
+  private uiTimer = 0;
+  private renderTimer = 0;
 
   /* 设置 */
   private autoSaveInterval = parseInt(localStorage.getItem('swarm-autosave') ?? '120', 10);
@@ -715,16 +721,23 @@ export class ColonyScene extends Phaser.Scene implements GameState {
       if (this.buffs[i].remaining <= 0) this.buffs.splice(i, 1);
     }
     if (this.world.dirty) { this.renderTiles(); this.renderMinimapBase(); this.world.dirty = false; }
-    this.renderRooms();
-    this.renderSky();
-    this.renderEntities();
-    this.renderRaid();
-    if (this.buildMode) this.renderBuildPreview(); else this.buildGfx.clear();
-    this.renderMinimapFrame();
-    if (this.techFlash) { this.techFlash.timer -= dt; if (this.techFlash.timer <= 0) this.techFlash = null; }
-    this.overlayGfx.clear();
-    this.updateOverlayTexts();
-    this.updateUI();
+    // 渲染节流 30fps：地图/房间/蚂蚁重绘减半帧率，观感几乎无差别，CPU 占用大幅下降
+    this.renderTimer -= rdt;
+    if (this.renderTimer <= 0) {
+      this.renderTimer = 0.033;
+      this.renderRooms();
+      this.renderSky();
+      this.renderEntities();
+      this.renderRaid();
+      if (this.buildMode) this.renderBuildPreview(); else this.buildGfx.clear();
+      this.renderMinimapFrame();
+      this.overlayGfx.clear();
+      this.updateOverlayTexts();
+    }
+    if (this.techFlash) { this.techFlash.timer -= rdt; if (this.techFlash.timer <= 0) this.techFlash = null; }
+    // UI 节流 5 次/秒：资源数字无需 60fps 刷新，避免每帧 innerHTML 触发解析和布局
+    this.uiTimer -= rdt;
+    if (this.uiTimer <= 0) { this.uiTimer = 0.2; this.updateUI(); }
     } catch (e) {
       const err = document.getElementById('err');
       if (err && !err.dataset.updateLogged) {
@@ -2346,7 +2359,6 @@ export class ColonyScene extends Phaser.Scene implements GameState {
     this.elPop.textContent = `虫口 ${pop}  储粮 ${Math.floor(this.totalFood())}/${this.foodCapacity()}`;
 
     // 虫口状态分类（所有虫子必须归入某一类）
-    const WORK_STATES = new Set(['toDig', 'digging', 'toFood', 'foraging', 'toDeposit', 'depositing']);
     let working = 0, adventuring = 0, resting = 0;
     for (const a of this.ants) {
       if (WORK_STATES.has(a.state)) working++;

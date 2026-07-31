@@ -11,6 +11,20 @@ const COUNTER: Record<DamageType, Partial<Record<DamageType, number>>> = {
   psionic:{},
 };
 
+/** enrage 加成倍率（统一收敛到这一处，避免数值与战斗结算双份加成） */
+const ENRAGE_MULT = 1.5;
+/** web 减速倍率（缠住时速度减半） */
+const WEB_MULT = 0.5;
+
+/** 有效攻击力：enrage 加成统一在这里算，任何攻击路径（普攻/技能/召唤）都走它 */
+function effAtk(u: BattleUnit): number {
+  return u.atk * (u.enraged ? ENRAGE_MULT : 1);
+}
+/** 有效速度：enrage 提速 + web 减速，统一在这里算，供出手排序使用 */
+function effSpd(u: BattleUnit): number {
+  return u.spd * (u.enraged ? ENRAGE_MULT : 1) * (u.webTurns > 0 ? WEB_MULT : 1);
+}
+
 export interface BattleUnit {
   name: string;
   maxHp: number;
@@ -132,7 +146,7 @@ export class Battle {
   private doRound(): void {
     this.round++;
     const all = [...this.units].filter(u => u.alive)
-      .sort((a, b) => b.spd - a.spd);
+      .sort((a, b) => effSpd(b) - effSpd(a));
 
     for (const u of all) {
       if (!u.alive) continue;
@@ -177,7 +191,7 @@ export class Battle {
 
   private doAttack(attacker: BattleUnit, target: BattleUnit): void {
     const counter = COUNTER[attacker.dmgType]?.[target.dmgType] ?? 1;
-    const atkPower = attacker.atk * (attacker.enraged ? 1.5 : 1);
+    const atkPower = effAtk(attacker);
     const isCounter = counter > 1;
     const isCrit = isCounter || Math.random() < attacker.critBonus;
     const critMult = isCrit ? 1.5 : 1;
@@ -227,9 +241,8 @@ export class Battle {
           break;
         }
         case 'enrage':
+          // 只打标记，数值加成统一在 effAtk/effSpd 计算——重复触发是幂等的，不会无限叠攻
           u.enraged = true;
-          u.atk = Math.round(u.atk * 1.5);
-          u.spd *= 1.5;
           break;
         case 'web': {
           const targets = this.aliveUnits(u.side === 'player' ? 'enemy' : 'player');
@@ -249,14 +262,14 @@ export class Battle {
           const targets = this.aliveUnits(u.side === 'player' ? 'enemy' : 'player');
           if (sk.aoe) {
             for (const t of targets) {
-              const dmg = Math.max(1, Math.round(u.atk * sk.mult * (1 - t.def / (t.def + 50))));
+              const dmg = Math.max(1, Math.round(effAtk(u) * sk.mult * (1 - t.def / (t.def + 50))));
               t.hp -= dmg;
               t.flashTimer = 0.3;
               if (t.hp <= 0) this.kill(t);
             }
           } else if (targets.length > 0) {
             const t = targets[0];
-            const dmg = Math.max(1, Math.round(u.atk * sk.mult * (1 - t.def / (t.def + 50))));
+            const dmg = Math.max(1, Math.round(effAtk(u) * sk.mult * (1 - t.def / (t.def + 50))));
             t.hp -= dmg;
             t.flashTimer = 0.3;
             if (t.hp <= 0) this.kill(t);
@@ -273,7 +286,7 @@ export class Battle {
     for (let i = 0; i < count; i++) {
       minions.push({
         name: '幼虫兵', maxHp: 30, hp: 30,
-        atk: Math.round(summoner.atk * 0.4),
+        atk: Math.round(effAtk(summoner) * 0.4),
         def: Math.round(summoner.def * 0.3),
         spd: 1.0, dmgType: 'pierce',
         color: 0x90a070, size: 5,
@@ -309,13 +322,11 @@ export class Battle {
     return drops;
   }
 
-  /** 预测胜率 */
+  /** 预测胜率（钳制到 5%~95%，不依赖 Phaser） */
   static predictWinRate(player: BattleUnit[], enemy: BattleUnit[]): number {
     const pPower = player.reduce((s, u) => s + u.hp * u.atk * u.spd, 0);
     const ePower = enemy.reduce((s, u) => s + u.hp * u.atk * u.spd, 0);
-    return Phaser.Math.Clamp(Math.round(pPower / (pPower + ePower) * 100), 5, 95);
+    const pct = Math.round(pPower / (pPower + ePower) * 100);
+    return Math.min(95, Math.max(5, pct));
   }
 }
-
-// Phaser import for Clamp
-import Phaser from 'phaser';

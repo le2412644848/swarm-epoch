@@ -29,12 +29,6 @@ async function boot(): Promise<void> {
     window.addEventListener('resize', () => {
       game.scale.resize(window.innerWidth, window.innerHeight);
     });
-
-    // 把渲染器类型写到 DOM 调试面板
-    game.events.once('ready', () => {
-      const d = document.getElementById('dbg');
-      if (d) d.dataset.renderer = game.renderer ? String(game.renderer.type) : '?';
-    });
   } catch (e) {
     console.error('[SwarmEpoch] Game creation failed:', e);
     const d = document.getElementById('err');
